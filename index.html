@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GreenShift | Interactive Walkthrough</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        ::selection {
+            background-color: #00B894;
+            color: #000;
+        }
+
+        .phase-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 400ms ease-in-out;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .phase-container.active {
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        /* 3D Sketchup Hover Effects */
+        .sketchup-panel {
+            transform-style: preserve-3d;
+            transform: rotateX(15deg) rotateY(-25deg);
+            transition: transform 1000ms ease-out;
+        }
+
+        .sketchup-panel:hover {
+            transform: rotateX(5deg) rotateY(-10deg);
+        }
+
+        /* Assembly Hover Effect */
+        .assembly-container {
+            transform-style: preserve-3d;
+            transform: rotateX(10deg) rotateY(-15deg);
+            transition: transform 1000ms ease-out;
+        }
+
+        .assembly-container:hover {
+            transform: rotateX(5deg) rotateY(-20deg);
+        }
+
+        /* Animations */
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .animate-scan {
+            animation: scan 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse-custom {
+            0% { opacity: 0.2; transform: scale(0.98); }
+            100% { opacity: 0.9; transform: scale(1.02); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Cinematic Preloader -->
+    <div id="cinematic-preloader" class="fixed inset-0 z-[200] bg-[#020504] flex flex-col items-center justify-center transition-opacity duration-1000 ease-in-out">
+        <!-- Scanlines overlay -->
+        <div class="absolute inset-0 opacity-[0.03] pointer-events-none" style="background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, #00B894 2px, #00B894 4px); background-size: 100% 4px;"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,#000_100%)] pointer-events-none"></div>
+
+        <!-- Animated Logo -->
+        <div class="relative w-24 h-24 mb-12 flex items-center justify-center">
+            <div class="absolute inset-0 border border-[#00B894]/20 animate-ping rounded-sm duration-1000"></div>
+            <div class="w-16 h-16 border-2 border-[#00B894] p-[3px] flex items-center justify-center relative z-10 bg-black/50 backdrop-blur-md shadow-[0_0_30px_rgba(0,184,148,0.2)]">
+                <div class="w-full h-full bg-[#00B894] animate-pulse"></div>
+            </div>
+        </div>
+        
+        <!-- Status Text -->
+        <div class="text-[10px] tracking-[0.4em] font-bold text-[#00B894] uppercase mb-6 font-mono relative z-10" id="preloader-text">
+            INITIALISING PROTOCOL...
+        </div>
+        
+        <!-- Progress Bar Container -->
+        <div class="w-64 md:w-96 h-[2px] bg-white/5 relative overflow-hidden mb-4 z-10">
+            <div id="preloader-bar" class="absolute top-0 left-0 h-full w-0 bg-[#00B894] shadow-[0_0_15px_rgba(0,184,148,1)] transition-all duration-[250ms] ease-out"></div>
+        </div>
+        
+        <!-- Data stream / Percentage -->
+        <div class="flex justify-between w-64 md:w-96 text-[9px] font-mono text-white/40 tracking-widest relative z-10">
+            <span id="preloader-log">SYS_BOOT SEQUENCE</span>
+            <span id="preloader-percentage" class="text-[#00B894]">00%</span>
+        </div>
+    </div>
+
+    <div class="relative w-full h-screen bg-black text-white overflow-hidden selection:bg-[#00B894] selection:text-black">
+        
+        <!-- Persistent Header -->
+        <header class="absolute top-0 w-full p-6 md:p-8 flex justify-between items-center z-50 mix-blend-difference pointer-events-none">
+            <div class="flex items-center gap-3 cursor-pointer pointer-events-auto" onclick="goToStep(0)">
+                <div class="w-5 h-5 border-2 border-[#00B894] p-[2px]">
+                    <div class="w-full h-full bg-[#00B894]"></div>
+                </div>
+                <span class="text-sm tracking-[0.2em] font-bold">GREENSHIFT</span>
+            </div>
+            <div id="header-title" class="text-[10px] tracking-[0.3em] font-bold text-white/50 uppercase hidden md:block">
+                Initialisation
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="w-full h-full relative" id="main-container">
+            
+            <!-- PHASE 0: INTRO -->
+            <div id="phase-0" class="phase-container active bg-[#050505] justify-center items-center">
+                <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,184,148,0.1)_0%,transparent_50%)]"></div>
+                <div class="relative z-10 flex flex-col items-center text-center max-w-2xl px-6">
+                    <div class="w-24 h-24 border-4 border-[#00B894] p-2 mb-12 animate-pulse">
+                        <div class="w-full h-full bg-[#00B894] shadow-[0_0_50px_rgba(0,184,148,0.5)]"></div>
+                    </div>
+                    <h1 class="text-4xl md:text-6xl font-bold mb-6 tracking-tight">Experience the <span class="text-[#00B894]">Transition.</span></h1>
+                    <p class="text-white/50 text-lg md:text-xl mb-12 leading-relaxed">
+                        An interactive simulation of the GreenShift deployment model. 
+                        Step out of the gridlock of traditional housing delivery and into a sustainable, capital-ready reality.
+                    </p>
+                    <button onclick="goToStep(1)" class="group relative overflow-hidden border border-white/20 px-8 py-4 uppercase tracking-[0.2em] text-sm font-bold hover:border-[#00B894] transition-colors">
+                        <div class="absolute inset-0 bg-[#00B894] translate-y-[100%] group-hover:translate-y-0 transition-transform duration-300 ease-in-out"></div>
+                        <span class="relative z-10 group-hover:text-black transition-colors flex items-center gap-3">
+                            Begin Walkthrough <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PHASE 1: THE WAIT -->
+            <div id="phase-1" class="phase-container bg-[#0a0a0a] md:flex-row items-center justify-center px-6 md:px-20 pt-24 pb-28 md:pb-20">
+                <div class="w-full md:w-1/2 flex flex-col items-start text-left z-10 pr-0 md:pr-16 mb-12 md:mb-0 shrink-0">
+                    <i data-lucide="clock" class="w-10 h-10 text-white/20 mb-6 animate-pulse"></i>
+                    <h2 class="text-[10px] tracking-[0.4em] font-bold text-orange-500/80 uppercase mb-4">Zone 01 / The Pain</h2>
+                    <h1 class="text-5xl md:text-7xl font-bold mb-6 text-white/90">The Wait.</h1>
+                    <div class="w-16 h-[2px] bg-orange-500/50 mb-8"></div>
+                    <p class="text-white/70 text-lg md:text-xl leading-relaxed font-light mb-6">
+                        Day 540. The capital is bleeding. You stare at the matte grey walls of bureaucracy. Every stalled approval is another family waiting, another asset depreciating. 
+                    </p>
+                    <p class="text-white/40 text-base leading-relaxed font-light">
+                        This is the sensory deprivation of the traditional model—a holding pattern where budgets spiral, emails go unanswered, and the physical realisation of the project is indefinitely paused. Feel the stagnation.
+                    </p>
+                    <div class="mt-12 w-full max-w-sm">
+                        <div class="flex justify-between text-[10px] uppercase tracking-widest text-white/30 mb-2 font-mono">
+                            <span>Permit Validation</span>
+                            <span class="text-orange-500/80 animate-pulse">Stalled (Timeout)</span>
+                        </div>
+                        <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden relative">
+                            <div class="absolute top-0 left-0 h-full w-[45%] bg-white/20"></div>
+                            <div class="absolute top-0 left-[45%] h-full w-[2%] bg-orange-500/50 animate-ping"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3D Staging: Wait -->
+                <div class="w-full md:w-1/2 h-full min-h-[350px] md:min-h-0 relative z-10 flex items-center justify-center pointer-events-none">
+                    <div class="w-full h-full flex flex-col items-center justify-center relative min-h-[300px] md:min-h-0" style="perspective: 1000px;">
+                        <div class="absolute top-0 left-0 md:top-8 md:left-8 p-4 font-mono text-[9px] text-white/30 tracking-widest hidden sm:block">
+                            <div class="text-[#00B894] mb-2">► RENDER_ENGINE: GARUDA_SPARK_V2</div>
+                            <div>CAMERA_MODE: PERSPECTIVE (35MM)</div>
+                            <div>AXIS_LOCK: UNLOCKED</div>
+                        </div>
+                        <div class="relative w-[180px] h-[260px] sm:w-[220px] sm:h-[320px] md:w-[320px] md:h-[460px] shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 sketchup-panel pointer-events-auto">
+                            <div class="absolute inset-y-0 left-full w-[20px] md:w-[30px] bg-white/10 border border-white/20 origin-left backdrop-blur-sm" style="transform: rotateY(90deg)"></div>
+                            <div class="absolute inset-x-0 top-full h-[20px] md:h-[30px] bg-white/5 border border-white/20 origin-top backdrop-blur-sm" style="transform: rotateX(-90deg)"></div>
+                            
+                            <div class="absolute inset-0 bg-black border border-white/30 overflow-hidden" style="transform: translateZ(0px)">
+                                <div class="absolute inset-0 z-0" style="background-image: linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px); background-size: 1.5rem 1.5rem;"></div>
+                                <div class="relative z-10 w-full h-full">
+                                    <div class="absolute inset-0 bg-[#161616] shadow-[inset_-10px_0_40px_rgba(0,0,0,0.9)] flex items-center justify-center overflow-hidden">
+                                        <div class="absolute top-4 left-4 text-white/5 font-bold tracking-[0.4em] uppercase text-sm md:text-xl whitespace-nowrap">THE WAIT</div>
+                                        <div class="relative w-full h-full flex flex-col items-center justify-center opacity-80 mt-4 md:mt-8">
+                                            <div class="relative w-[120px] md:w-[160px] h-[160px] md:h-[220px] flex flex-col items-center">
+                                                <div class="absolute top-0 w-16 h-20 md:w-20 md:h-24 bg-white/5 border border-white/10 shadow-lg transform -rotate-12 translate-x-4"></div>
+                                                <div class="absolute top-2 w-16 h-20 md:w-20 md:h-24 bg-white/5 border border-white/20 shadow-lg transform rotate-6 -translate-x-2 flex flex-col items-center justify-center backdrop-blur-sm z-10">
+                                                    <div class="w-3/4 h-[2px] bg-white/20 mb-2 md:mb-3"></div>
+                                                    <div class="w-1/2 h-[2px] bg-white/20 mb-2"></div>
+                                                    <div class="border border-red-500/80 text-red-500/80 font-bold tracking-widest text-[6px] md:text-[8px] px-1 py-0.5 mt-2 transform rotate-12 shadow-[0_0_10px_rgba(239,68,68,0.3)] bg-black/50">REJECTED</div>
+                                                </div>
+                                                <div class="absolute bottom-4 md:bottom-8 flex flex-col items-center z-20">
+                                                     <div class="w-20 md:w-28 h-[2px] bg-orange-500/50"></div>
+                                                     <div class="w-0 h-0 border-l-[30px] border-r-[30px] border-t-[40px] border-l-transparent border-r-transparent border-t-orange-500/20 my-0.5 md:border-l-[40px] md:border-r-[40px] md:border-t-[50px] backdrop-blur-sm"></div>
+                                                     <div class="w-2 md:w-3 h-8 md:h-12 bg-orange-500/80 animate-pulse shadow-[0_0_15px_rgba(249,115,22,0.6)] rounded-b-full"></div>
+                                                     <div class="w-4 md:w-6 h-[2px] bg-orange-500/80 mt-1 md:mt-2 opacity-50"></div>
+                                                     <div class="w-8 md:w-12 h-[1px] bg-orange-500/40 mt-1 opacity-30"></div>
+                                                </div>
+                                                <div class="absolute inset-0 border border-red-500/20 rounded-full scale-[1.2] transform rotate-45 z-30 pointer-events-none"></div>
+                                                <div class="absolute inset-0 border border-orange-500/10 rounded-full scale-[1.5] transform -rotate-12 z-30 pointer-events-none"></div>
+                                            </div>
+                                        </div>
+                                        <div class="absolute bottom-0 w-full h-32 bg-gradient-to-t from-orange-500/10 to-transparent z-0 pointer-events-none"></div>
+                                        <div class="absolute bottom-0 w-full h-1 bg-orange-500/30 shadow-[0_0_20px_rgba(249,115,22,0.6)] z-0 pointer-events-none"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="absolute bottom-0 md:bottom-8 right-0 md:right-8 font-mono text-[8px] md:text-[10px] tracking-widest text-[#00B894] bg-black/60 px-3 py-1 md:px-4 md:py-2 border border-[#00B894]/30 backdrop-blur-md">
+                            [ASSET_01] MATTE GREY WALL
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PHASE 2: THE SHIFT -->
+            <div id="phase-2" class="phase-container bg-[#050505] md:flex-row items-center justify-center px-6 md:px-20 pt-24 pb-28 md:pb-20">
+                <div class="w-full md:w-1/2 flex flex-col items-start text-left z-10 pr-0 md:pr-16 mb-12 md:mb-0 shrink-0">
+                    <i data-lucide="cpu" class="w-10 h-10 text-[#00B894] mb-6"></i>
+                    <h2 class="text-[10px] tracking-[0.4em] font-bold text-[#00B894] uppercase mb-4 flex items-center gap-2">
+                        <span class="w-2 h-2 bg-[#00B894] rounded-full animate-ping"></span> Zone 02 / The Breakthrough
+                    </h2>
+                    <h1 class="text-5xl md:text-7xl font-bold mb-6 text-white drop-shadow-[0_0_20px_rgba(0,184,148,0.2)]">The Shift.</h1>
+                    <div class="w-16 h-[2px] bg-[#00B894] mb-8 shadow-[0_0_10px_rgba(0,184,148,0.5)]"></div>
+                    <p class="text-white/80 text-lg md:text-xl leading-relaxed font-light mb-6">
+                        Then, the paradigm shifts. The GreenShift digital protocol activates, establishing pre-approved funding paths instantly. Modular architecture components are procured and tracked with complete transparency.
+                    </p>
+                    <p class="text-white/50 text-base leading-relaxed font-light">
+                        The red tape is replaced by streamlined, industrial-scale delivery. Manual bottlenecks are removed. The project transitions from a waiting state into active, unstoppable momentum.
+                    </p>
+                    <div class="mt-12 grid grid-cols-2 gap-8 text-left w-full max-w-sm border-t border-[#00B894]/20 pt-6">
+                        <div>
+                            <div class="text-[9px] text-[#00B894] uppercase tracking-widest mb-1 font-mono">Routing Status</div>
+                            <div class="text-xl font-bold text-white font-mono flex items-center gap-2">
+                                OPTIMISED <div class="w-1.5 h-1.5 bg-[#00B894] rounded-full"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-[#00B894] uppercase tracking-widest mb-1 font-mono">Delivery Phase</div>
+                            <div class="text-xl font-bold text-white font-mono">ACTIVE</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3D Staging: Shift -->
+                <div class="w-full md:w-1/2 h-full min-h-[350px] md:min-h-0 relative z-10 flex items-center justify-center pointer-events-none">
+                     <div class="w-full h-full flex flex-col items-center justify-center relative min-h-[300px] md:min-h-0" style="perspective: 1000px;">
+                        <div class="absolute top-0 left-0 md:top-8 md:left-8 p-4 font-mono text-[9px] text-white/30 tracking-widest hidden sm:block">
+                            <div class="text-[#00B894] mb-2">► RENDER_ENGINE: GARUDA_SPARK_V2</div>
+                            <div>CAMERA_MODE: PERSPECTIVE (35MM)</div>
+                            <div>AXIS_LOCK: UNLOCKED</div>
+                        </div>
+                        <div class="relative w-[180px] h-[260px] sm:w-[220px] sm:h-[320px] md:w-[320px] md:h-[460px] shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 sketchup-panel pointer-events-auto">
+                            <div class="absolute inset-y-0 left-full w-[20px] md:w-[30px] bg-white/10 border border-white/20 origin-left backdrop-blur-sm" style="transform: rotateY(90deg)"></div>
+                            <div class="absolute inset-x-0 top-full h-[20px] md:h-[30px] bg-white/5 border border-white/20 origin-top backdrop-blur-sm" style="transform: rotateX(-90deg)"></div>
+                            
+                            <div class="absolute inset-0 bg-black border border-white/30 overflow-hidden" style="transform: translateZ(0px)">
+                                <div class="absolute inset-0 z-0" style="background-image: linear-gradient(rgba(0,184,148,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,184,148,0.1) 1px, transparent 1px); background-size: 1.5rem 1.5rem;"></div>
+                                <div class="relative z-10 w-full h-full">
+                                    <div class="absolute inset-0 bg-[#020805] overflow-hidden flex items-center justify-center">
+                                        <div class="absolute inset-0" style="background-image: linear-gradient(rgba(0,184,148,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(0,184,148,0.15) 1px, transparent 1px); background-size: 2rem 2rem;"></div>
+                                        <div class="absolute top-0 left-0 w-full h-[2px] bg-[#00B894] shadow-[0_0_20px_rgba(0,184,148,1)] animate-scan"></div>
+                                        <div class="w-3/4 h-2/3 border border-[#00B894]/30 relative flex items-center justify-center">
+                                           <div class="absolute top-0 left-0 w-2 h-2 bg-[#00B894] -translate-x-1/2 -translate-y-1/2"></div>
+                                           <div class="absolute top-0 right-0 w-2 h-2 bg-[#00B894] translate-x-1/2 -translate-y-1/2"></div>
+                                           <div class="absolute bottom-0 left-0 w-2 h-2 bg-[#00B894] -translate-x-1/2 translate-y-1/2"></div>
+                                           <div class="absolute bottom-0 right-0 w-2 h-2 bg-[#00B894] translate-x-1/2 translate-y-1/2"></div>
+                                           <div class="w-full h-[1px] bg-[#00B894]/40 absolute"></div>
+                                           <div class="h-full w-[1px] bg-[#00B894]/40 absolute"></div>
+                                           <div class="w-12 h-12 border-2 border-[#00B894] bg-[#00B894]/10 backdrop-blur-md flex items-center justify-center">
+                                              <div class="w-4 h-4 bg-[#00B894] animate-pulse"></div>
+                                           </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="absolute bottom-0 md:bottom-8 right-0 md:right-8 font-mono text-[8px] md:text-[10px] tracking-widest text-[#00B894] bg-black/60 px-3 py-1 md:px-4 md:py-2 border border-[#00B894]/30 backdrop-blur-md">
+                            [ASSET_02] DIGITAL ROUTING GRID
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PHASE 3: THE HOME -->
+            <div id="phase-3" class="phase-container bg-[#0a1f11] md:flex-row items-center justify-center px-6 md:px-20 pt-24 pb-28 md:pb-20">
+                <div class="absolute inset-0 bg-green-950/60 mix-blend-color z-0"></div>
+                <div class="absolute inset-0 bg-[radial-gradient(circle_at_left,rgba(0,184,148,0.05)_0%,transparent_60%)] z-0"></div>
+
+                <div class="w-full md:w-1/2 flex flex-col items-start text-left z-10 pr-0 md:pr-16 mb-12 md:mb-0 shrink-0">
+                    <i data-lucide="leaf" class="w-10 h-10 text-[#00B894] mb-6"></i>
+                    <h2 class="text-[10px] tracking-[0.4em] font-bold text-white/50 uppercase mb-4">Zone 03 / The Resolution</h2>
+                    <h1 class="text-5xl md:text-7xl font-bold mb-6 text-white">The Home.</h1>
+                    <div class="w-16 h-[2px] bg-[#00B894] mb-8"></div>
+                    <p class="text-white/90 text-lg md:text-xl leading-relaxed font-light mb-6">
+                        The waiting ends here. In just 45 days, what was once a distant promise becomes a breathing sanctuary. No shifting timelines, no compromises—just the space you were always meant to have, brought to life.
+                    </p>
+                    <p class="text-white/60 text-base leading-relaxed font-light mb-10">
+                        This is more than a modular structure. It is physical proof that we no longer have to accept a broken system. It is the dignity of a home, engineered with absolute precision, finally within reach.
+                    </p>
+                    <div class="flex gap-4">
+                        <button onclick="openModal()" class="group flex items-center justify-center gap-3 border border-[#00B894]/50 bg-[#00B894]/10 text-white px-6 py-4 font-bold tracking-widest text-[10px] md:text-xs uppercase hover:bg-[#00B894] hover:text-black transition-all rounded-sm cursor-pointer shadow-[0_0_15px_rgba(0,184,148,0.2)] hover:shadow-[0_0_30px_rgba(0,184,148,0.6)]">
+                            <i data-lucide="layers" class="w-4 h-4 text-[#00B894] group-hover:text-black transition-colors"></i> Modular Component View
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3D Staging: Home -->
+                <div class="w-full md:w-1/2 h-full min-h-[350px] md:min-h-0 relative z-10 flex items-center justify-center pointer-events-none">
+                     <div class="w-full h-full flex flex-col items-center justify-center relative min-h-[300px] md:min-h-0" style="perspective: 1000px;">
+                        <div class="absolute top-0 left-0 md:top-8 md:left-8 p-4 font-mono text-[9px] text-white/30 tracking-widest hidden sm:block">
+                            <div class="text-[#00B894] mb-2">► RENDER_ENGINE: GARUDA_SPARK_V2</div>
+                            <div>CAMERA_MODE: PERSPECTIVE (35MM)</div>
+                            <div>AXIS_LOCK: UNLOCKED</div>
+                        </div>
+                        <div class="relative w-[180px] h-[260px] sm:w-[220px] sm:h-[320px] md:w-[320px] md:h-[460px] shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 sketchup-panel pointer-events-auto">
+                            <div class="absolute inset-y-0 left-full w-[20px] md:w-[30px] bg-white/10 border border-white/20 origin-left backdrop-blur-sm" style="transform: rotateY(90deg)"></div>
+                            <div class="absolute inset-x-0 top-full h-[20px] md:h-[30px] bg-white/5 border border-white/20 origin-top backdrop-blur-sm" style="transform: rotateX(-90deg)"></div>
+                            
+                            <div class="absolute inset-0 bg-black border border-white/30 overflow-hidden" style="transform: translateZ(0px)">
+                                <div class="absolute inset-0 z-0" style="background-image: linear-gradient(rgba(0,184,148,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0,184,148,0.05) 1px, transparent 1px); background-size: 1.5rem 1.5rem;"></div>
+                                <div class="relative z-10 w-full h-full">
+                                    <div class="absolute inset-0 bg-[#08170d] overflow-hidden flex flex-col items-center justify-end pb-[20%]">
+                                        <div class="absolute top-12 right-12 w-24 h-24 bg-white/5 rounded-full blur-2xl"></div>
+                                        <div class="absolute top-0 w-full h-32 bg-gradient-to-b from-[#00B894]/10 to-transparent"></div>
+                                        <div class="relative w-48 md:w-56 h-40 flex flex-col items-center justify-end z-10">
+                                            <div class="w-full h-3 bg-white/20 border-t border-[#00B894] shadow-[0_-5px_15px_rgba(0,184,148,0.2)] mb-1"></div>
+                                            <div class="w-[90%] h-24 bg-white/5 border border-white/10 flex items-end justify-center relative backdrop-blur-md">
+                                                <div class="absolute inset-2 bg-black/40 border border-white/5 flex gap-1 p-1">
+                                                    <div class="flex-1 bg-[#00B894]/10"></div>
+                                                    <div class="flex-1 bg-[#00B894]/5"></div>
+                                                    <div class="flex-1 bg-[#00B894]/10"></div>
+                                                </div>
+                                            </div>
+                                            <div class="absolute bottom-0 -right-6 w-16 h-16 bg-[#00B894]/10 border border-[#00B894]/30 backdrop-blur-sm flex items-center justify-center">
+                                                 <div class="w-8 h-8 bg-black/50 border border-white/10"></div>
+                                            </div>
+                                            <div class="absolute bottom-0 -left-4 w-12 h-20 bg-white/10 border border-white/20 backdrop-blur-sm"></div>
+                                            <div class="w-[110%] h-2 bg-white/20 mt-1"></div>
+                                        </div>
+                                        <div class="w-[200%] h-[1px] bg-[#00B894]/30 mt-4 shadow-[0_0_10px_rgba(0,184,148,0.5)]"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="absolute bottom-0 md:bottom-8 right-0 md:right-8 font-mono text-[8px] md:text-[10px] tracking-widest text-[#00B894] bg-black/60 px-3 py-1 md:px-4 md:py-2 border border-[#00B894]/30 backdrop-blur-md">
+                            [ASSET_03] MODULAR HOME ILLUSTRATION
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PHASE 4: THE IMMERSIVE PORTAL -->
+            <div id="phase-4" class="phase-container bg-[#050505] items-center justify-center overflow-hidden">
+                <div id="portal-text" class="absolute top-12 left-0 w-full text-center z-20 transition-opacity duration-500 opacity-100">
+                    <h2 class="text-[10px] tracking-[0.4em] font-bold text-white/50 uppercase mb-2">Immersive Experience</h2>
+                    <h1 class="text-2xl font-light text-white">Step through the wall.</h1>
+                </div>
+
+                <div id="portal-panels" class="flex gap-2 md:gap-6 items-center justify-center transition-all duration-[3000ms] ease-in-out scale-100 opacity-100" style="transform-origin: 70% 50%;">
+                    <div class="w-20 md:w-32 h-40 md:h-64 bg-[#161616] border border-white/10 relative opacity-50"></div>
+                    <div class="w-20 md:w-32 h-40 md:h-64 bg-black border border-[#00B894]/20 relative overflow-hidden opacity-70">
+                       <div class="absolute inset-0" style="background-image: linear-gradient(rgba(0,184,148,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(0,184,148,0.2) 1px, transparent 1px); background-size: 10px 10px;"></div>
+                    </div>
+                    <div onclick="handleStepThrough()" class="w-24 md:w-40 h-48 md:h-72 bg-[#08170d] border-2 border-[#00B894] cursor-pointer hover:shadow-[0_0_40px_rgba(0,184,148,0.6)] hover:bg-[#0a1f11] transition-all flex flex-col items-center justify-center group relative z-10 pointer-events-auto">
+                       <i data-lucide="maximize" class="w-6 h-6 text-[#00B894] mb-4 opacity-50 group-hover:opacity-100 group-hover:scale-125 transition-all"></i>
+                       <span class="text-[9px] text-[#00B894] font-bold tracking-widest opacity-0 group-hover:opacity-100 transition-opacity uppercase text-center px-2">
+                         Click to Step Through
+                       </span>
+                       <div class="absolute inset-0 bg-[#00B894]/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    </div>
+                </div>
+
+                <div id="portal-aftermath" class="absolute inset-0 bg-white flex flex-col items-center justify-center z-40 transition-opacity duration-[2000ms] ease-in opacity-0 pointer-events-none">
+                    <div class="w-16 h-16 border-4 border-[#00B894] p-1 mb-8">
+                        <div class="w-full h-full bg-[#00B894]"></div>
+                    </div>
+                    <h1 class="text-4xl md:text-6xl font-bold text-black mb-4 tracking-tight">Welcome Home.</h1>
+                    <p class="text-black/50 uppercase tracking-widest text-xs font-bold">The GreenShift Reality</p>
+                </div>
+            </div>
+
+            <!-- PHASE 5: GARUDA SPARK BLUEPRINT -->
+            <div id="phase-5" class="phase-container bg-[#050505] pt-24 pb-20 px-4 md:px-8">
+                <div class="text-center mb-12 z-10">
+                    <h2 class="text-[10px] tracking-[0.4em] font-bold text-[#00B894] uppercase mb-2">Garuda Spark Venue</h2>
+                    <h1 class="text-3xl md:text-4xl font-bold text-white">Full Installation Assembly</h1>
+                    <p class="text-white/50 text-sm mt-3 font-mono">CAD_VIEW: ISOMETRIC_ASSEMBLY // SCALE: 1:50</p>
+                </div>
+
+                <div class="flex-grow w-full flex items-center justify-center relative z-10" style="perspective: 1500px;">
+                    <div class="flex gap-4 md:gap-8 assembly-container pointer-events-auto">
+                        <div class="w-[100px] md:w-[180px] h-[250px] md:h-[400px] bg-[#161616] border border-white/20 shadow-2xl relative" style="transform: translateZ(20px);">
+                           <div class="absolute bottom-0 w-full h-1 bg-orange-500/50 shadow-[0_0_20px_rgba(249,115,22,0.8)]"></div>
+                           <div class="absolute -bottom-8 left-0 font-mono text-[8px] md:text-[10px] text-white/50">PNL_01: WAIT</div>
+                        </div>
+
+                        <div class="w-[100px] md:w-[180px] h-[250px] md:h-[400px] bg-black border border-[#00B894]/40 shadow-2xl relative overflow-hidden" style="transform: translateZ(40px);">
+                           <div class="absolute inset-0" style="background-image: linear-gradient(rgba(0,184,148,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(0,184,148,0.2) 1px, transparent 1px); background-size: 1rem 1rem;"></div>
+                           <div class="absolute top-[30%] left-0 w-full h-[1px] bg-[#00B894] shadow-[0_0_10px_rgba(0,184,148,1)]"></div>
+                           <div class="absolute -bottom-8 left-0 font-mono text-[8px] md:text-[10px] text-[#00B894]">PNL_02: SHIFT</div>
+                        </div>
+
+                        <div class="w-[100px] md:w-[180px] h-[250px] md:h-[400px] bg-[#08170d] border border-white/20 shadow-2xl relative overflow-hidden flex flex-col items-center justify-end pb-8" style="transform: translateZ(60px);">
+                           <div class="absolute top-0 w-full h-16 bg-gradient-to-b from-white/10 to-transparent"></div>
+                           <div class="w-16 h-12 border-t border-[#00B894]/50 bg-white/5 relative">
+                              <div class="absolute inset-1 bg-black/40 border border-white/10"></div>
+                           </div>
+                           <div class="w-20 h-1 bg-white/20 mt-1"></div>
+                           <div class="absolute -bottom-8 left-0 font-mono text-[8px] md:text-[10px] text-white/50">PNL_03: HOME</div>
+                        </div>
+                    </div>
+                    <div class="absolute bottom-10 md:bottom-20 w-[600px] md:w-[1000px] h-[400px] bg-transparent border border-white/5 origin-bottom opacity-30 pointer-events-none" style="transform: rotateX(80deg) translateZ(-100px); background-image: linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px); background-size: 40px 40px;"></div>
+                </div>
+                
+                <div class="flex justify-center mt-12 md:mt-8 z-10 pointer-events-auto">
+                    <button onclick="goToStep(0)" class="flex items-center justify-center gap-3 border border-white/20 text-white px-8 py-3 font-bold tracking-widest text-xs uppercase hover:bg-white/10 transition-all rounded-sm backdrop-blur-md">
+                        Restart Initialisation
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Navigation Controls -->
+        <div id="nav-controls" class="absolute bottom-8 left-0 w-full px-8 flex justify-between items-center z-50 pointer-events-none hidden">
+            <div class="flex gap-4 pointer-events-auto">
+                <button id="back-btn" onclick="goToStep(currentStep - 1)" class="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-white/10 hover:border-white transition-all backdrop-blur-md hidden">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="pointer-events-auto" id="next-btn-container">
+                <button onclick="goToStep(currentStep + 1)" class="group flex items-center gap-4 bg-[#00B894] text-black px-6 py-3 font-bold tracking-widest text-xs uppercase hover:bg-white hover:shadow-[0_0_30px_rgba(0,184,148,0.6)] transition-all rounded-sm">
+                    <span id="next-text">Initiate Shift</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Progress Indicators -->
+        <div id="progress-indicators" class="absolute bottom-10 left-1/2 -translate-x-1/2 flex gap-3 z-50 pointer-events-none hidden">
+            <div id="dot-1" class="h-1 transition-all duration-500 rounded-full w-2 bg-white/20"></div>
+            <div id="dot-2" class="h-1 transition-all duration-500 rounded-full w-2 bg-white/20"></div>
+            <div id="dot-3" class="h-1 transition-all duration-500 rounded-full w-2 bg-white/20"></div>
+            <div id="dot-4" class="h-1 transition-all duration-500 rounded-full w-2 bg-white/20"></div>
+            <div id="dot-5" class="h-1 transition-all duration-500 rounded-full w-2 bg-white/20"></div>
+        </div>
+
+    </div>
+
+    <!-- Modular Component Modal -->
+    <div id="modular-modal" class="fixed inset-0 z-[100] flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-500">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-md" onclick="closeModal()"></div>
+        
+        <!-- Modal Content -->
+        <div class="relative w-[90%] max-w-4xl max-h-[90vh] overflow-y-auto bg-[#050505] border border-[#00B894]/30 shadow-[0_0_50px_rgba(0,184,148,0.2)] flex flex-col md:flex-row transform scale-95 transition-transform duration-500" id="modular-modal-content">
+            
+            <!-- Close Button -->
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-white/50 hover:text-white z-20 bg-black/50 p-2 rounded-full backdrop-blur-sm">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Visual Left Side (Exploded View) -->
+            <div class="w-full md:w-1/2 p-8 md:p-12 bg-gradient-to-br from-[#0a1f11] to-black flex items-center justify-center relative border-b md:border-b-0 md:border-r border-[#00B894]/20 min-h-[350px]">
+                <div class="absolute inset-0" style="background-image: linear-gradient(rgba(0,184,148,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0,184,148,0.05) 1px, transparent 1px); background-size: 2rem 2rem;"></div>
+                
+                <!-- Exploded CSS Illustration -->
+                <div class="relative w-48 h-64 flex flex-col items-center justify-center group cursor-crosshair">
+                    <!-- Roof (lifts up) -->
+                    <div class="absolute top-12 w-full h-4 bg-white/20 border-t-2 border-[#00B894] transition-all duration-700 ease-out transform group-hover:-translate-y-10 shadow-[0_10px_20px_rgba(0,184,148,0.2)] z-30">
+                        <span class="absolute -right-8 -top-4 text-[10px] font-mono text-[#00B894] opacity-0 group-hover:opacity-100 transition-opacity delay-200">01</span>
+                        <div class="absolute inset-x-2 top-0 h-[1px] bg-[#00B894]/50 group-hover:bg-[#00B894] transition-colors"></div>
+                    </div>
+                    
+                    <!-- Main Body -->
+                    <div class="absolute top-16 w-[90%] h-28 bg-white/5 border border-white/20 backdrop-blur-md transition-all duration-700 ease-out z-20 flex items-center justify-center group-hover:scale-[1.02]">
+                         <div class="w-3/4 h-3/4 border border-[#00B894]/30 flex gap-1 p-1 bg-black/50">
+                             <div class="flex-1 bg-[#00B894]/20"></div>
+                             <div class="flex-1 bg-[#00B894]/10"></div>
+                         </div>
+                         <span class="absolute -left-8 top-10 text-[10px] font-mono text-[#00B894] opacity-0 group-hover:opacity-100 transition-opacity delay-200">02</span>
+                    </div>
+
+                    <!-- Side Module (slides out) -->
+                    <div class="absolute top-24 right-0 w-16 h-16 bg-[#00B894]/10 border border-[#00B894]/50 backdrop-blur-md transition-all duration-700 ease-out transform group-hover:translate-x-16 z-10 flex items-center justify-center shadow-[0_0_20px_rgba(0,184,148,0.1)]">
+                        <div class="w-8 h-8 border border-white/20 bg-black/40"></div>
+                        <span class="absolute -right-6 top-6 text-[10px] font-mono text-[#00B894] opacity-0 group-hover:opacity-100 transition-opacity delay-200">03</span>
+                    </div>
+
+                    <!-- Base -->
+                    <div class="absolute bottom-6 w-[110%] h-3 bg-white/10 border-b border-[#00B894]/40 transition-all duration-700 ease-out transform group-hover:translate-y-8 z-0"></div>
+                </div>
+            </div>
+
+            <!-- Content Right Side -->
+            <div class="w-full md:w-1/2 p-8 md:p-12 flex flex-col justify-center">
+                <div class="text-[10px] tracking-[0.4em] font-bold text-[#00B894] uppercase mb-4">System Breakdown</div>
+                <h2 class="text-3xl md:text-4xl font-bold mb-8 text-white">Modular Assembly.</h2>
+                
+                <div class="space-y-6">
+                    <div class="border-l-2 border-white/20 hover:border-[#00B894] pl-4 hover:bg-white/5 py-2 transition-all duration-300 group">
+                        <div class="text-[10px] text-white/40 font-mono mb-1 group-hover:text-[#00B894] transition-colors">01 / STRUCTURAL CORE</div>
+                        <h3 class="font-bold text-sm md:text-base mb-1 text-white">BEMMELS Volcanic Beams</h3>
+                        <p class="text-white/40 text-xs md:text-sm leading-relaxed">Advanced composites combined with Basalt rock fibre. Delivers a 1:20 weight-to-strength ratio, drastically reducing CO₂ emissions while providing a non-corrosive, solar-ready foundation.</p>
+                    </div>
+                    <div class="border-l-2 border-white/20 hover:border-[#00B894] pl-4 hover:bg-white/5 py-2 transition-all duration-300 group">
+                        <div class="text-[10px] text-white/40 font-mono mb-1 group-hover:text-[#00B894] transition-colors">02 / PRIMARY HABITAT</div>
+                        <h3 class="font-bold text-sm md:text-base mb-1 text-white">Proprietary PIR 100 Panels</h3>
+                        <p class="text-white/40 text-xs md:text-sm leading-relaxed">Thermally optimised monolithic barriers preventing water ingress and resisting mould. Engineered with advanced fire suppression to slow fire spread and reduce smoke emissions.</p>
+                    </div>
+                    <div class="border-l-2 border-white/20 hover:border-[#00B894] pl-4 hover:bg-white/5 py-2 transition-all duration-300 group">
+                        <div class="text-[10px] text-white/40 font-mono mb-1 group-hover:text-[#00B894] transition-colors">03 / RAPID ASSEMBLY</div>
+                        <h3 class="font-bold text-sm md:text-base mb-1 text-white">Precision Modular Expansion</h3>
+                        <p class="text-white/40 text-xs md:text-sm leading-relaxed">Standardised, ultra-light components assembled off-site. Allows for instant spatial expansion and transforms years of traditional construction into mere weeks.</p>
+                    </div>
+                </div>
+                
+                <div class="mt-8 pt-6 border-t border-white/10 flex items-center justify-between">
+                    <p class="text-[9px] text-white/30 font-mono uppercase tracking-widest flex items-center gap-2">
+                        <i data-lucide="mouse-pointer-click" class="w-3 h-3"></i> Hover visualiser to expand
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script to handle interactions -->
+    <script>
+        // Cinematic Preloader Logic
+        document.addEventListener("DOMContentLoaded", () => {
+            let progress = 0;
+            const bar = document.getElementById('preloader-bar');
+            const percentage = document.getElementById('preloader-percentage');
+            const text = document.getElementById('preloader-text');
+            const log = document.getElementById('preloader-log');
+            const preloader = document.getElementById('cinematic-preloader');
+            
+            const logs = [
+                "SYS_BOOT SEQUENCE",
+                "CONNECTING TO GARUDA SPARK",
+                "ALLOCATING VRAM...",
+                "LOADING BEMMELS ASSETS",
+                "PIR 100 SHIELDS ACTIVE",
+                "RENDER ENGINE READY"
+            ];
+
+            // Simulate loading progress
+            const interval = setInterval(() => {
+                // Random jump in progress to simulate chunk loading
+                progress += Math.floor(Math.random() * 12) + 2;
+                if (progress >= 100) progress = 100;
+                
+                bar.style.width = `${progress}%`;
+                percentage.innerText = progress < 10 ? `0${progress}%` : `${progress}%`;
+                
+                // Update messaging dynamically
+                if (progress > 20 && progress < 50) {
+                    text.innerText = "ESTABLISHING ROUTING...";
+                    log.innerText = logs[1];
+                } else if (progress >= 50 && progress < 80) {
+                    text.innerText = "LOADING MODULAR ASSETS...";
+                    log.innerText = logs[3];
+                } else if (progress >= 80 && progress < 100) {
+                    text.innerText = "CALIBRATING 3D ENGINE...";
+                    log.innerText = logs[4];
+                } else if (progress === 100) {
+                    text.innerText = "SYSTEM READY.";
+                    log.innerText = logs[5];
+                }
+
+                // Finish loading
+                if (progress === 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        preloader.classList.add('opacity-0');
+                        setTimeout(() => {
+                            preloader.classList.add('hidden');
+                        }, 1000);
+                    }, 800); // Wait briefly at 100% before fading out
+                }
+            }, 250);
+        });
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        let currentStep = 0;
+        let isTransitioning = false;
+
+        const stepsInfo = [
+            'Initialisation',
+            '01 / The Wait',
+            '02 / The Shift',
+            '03 / The Home I Deserve',
+            '04 / The Immersive Portal',
+            '05 / Garuda Spark Installation Blueprint'
+        ];
+
+        function goToStep(step) {
+            if (step < 0 || step > 5 || isTransitioning) return;
+            isTransitioning = true;
+            
+            // Fade out current
+            const currentPhase = document.getElementById(`phase-${currentStep}`);
+            if (currentPhase) {
+                currentPhase.classList.remove('active');
+            }
+
+            setTimeout(() => {
+                currentStep = step;
+                
+                // Fade in new
+                const nextPhase = document.getElementById(`phase-${currentStep}`);
+                if (nextPhase) {
+                    nextPhase.classList.add('active');
+                }
+
+                updateUI();
+                isTransitioning = false;
+            }, 400); // Wait for CSS opacity transition
+        }
+
+        function updateUI() {
+            // Update Header Title
+            const headerTitle = document.getElementById('header-title');
+            headerTitle.innerText = stepsInfo[currentStep];
+
+            // Update Navigation Visibility
+            const navControls = document.getElementById('nav-controls');
+            const progressIndicators = document.getElementById('progress-indicators');
+            const backBtn = document.getElementById('back-btn');
+            const nextBtnContainer = document.getElementById('next-btn-container');
+            const nextText = document.getElementById('next-text');
+
+            if (currentStep > 0 && currentStep < 4) {
+                navControls.classList.remove('hidden');
+                navControls.classList.add('flex');
+                
+                // Back Button logic
+                if (currentStep > 1) backBtn.classList.remove('hidden');
+                else backBtn.classList.add('hidden');
+
+                // Next Button logic
+                nextBtnContainer.classList.remove('hidden');
+                if (currentStep === 1) nextText.innerText = "Initiate Shift";
+                else if (currentStep === 2) nextText.innerText = "View Modular Home";
+                else if (currentStep === 3) nextText.innerText = "Enter Portal";
+
+            } else {
+                navControls.classList.add('hidden');
+                navControls.classList.remove('flex');
+            }
+
+            // Update Dots
+            if (currentStep > 0 && currentStep < 6) {
+                progressIndicators.classList.remove('hidden');
+                progressIndicators.classList.add('flex');
+
+                for (let i = 1; i <= 5; i++) {
+                    const dot = document.getElementById(`dot-${i}`);
+                    dot.className = "h-1 transition-all duration-500 rounded-full"; // reset
+                    
+                    if (currentStep === i) {
+                        dot.classList.add('w-8', 'bg-[#00B894]', 'shadow-[0_0_10px_rgba(0,184,148,0.8)]');
+                    } else if (currentStep > i) {
+                        dot.classList.add('w-4', 'bg-white/50');
+                    } else {
+                        dot.classList.add('w-2', 'bg-white/20');
+                    }
+                }
+            } else {
+                progressIndicators.classList.add('hidden');
+                progressIndicators.classList.remove('flex');
+            }
+
+            // Reset Portal if navigating away
+            if (currentStep !== 4) {
+                resetPortal();
+            }
+        }
+
+        function handleStepThrough() {
+            const text = document.getElementById('portal-text');
+            const panels = document.getElementById('portal-panels');
+            const aftermath = document.getElementById('portal-aftermath');
+
+            text.classList.remove('opacity-100');
+            text.classList.add('opacity-0');
+
+            panels.classList.remove('scale-100', 'opacity-100');
+            panels.classList.add('scale-[30]', 'opacity-0');
+
+            setTimeout(() => {
+                aftermath.classList.remove('opacity-0', 'pointer-events-none');
+                aftermath.classList.add('opacity-100');
+            }, 1500);
+
+            setTimeout(() => {
+                goToStep(5);
+            }, 3500);
+        }
+
+        function resetPortal() {
+            const text = document.getElementById('portal-text');
+            const panels = document.getElementById('portal-panels');
+            const aftermath = document.getElementById('portal-aftermath');
+
+            text.classList.add('opacity-100');
+            text.classList.remove('opacity-0');
+
+            panels.classList.add('scale-100', 'opacity-100');
+            panels.classList.remove('scale-[30]', 'opacity-0');
+
+            aftermath.classList.add('opacity-0', 'pointer-events-none');
+            aftermath.classList.remove('opacity-100');
+        }
+
+        // Modal Functions
+        function openModal() {
+            const modal = document.getElementById('modular-modal');
+            const content = document.getElementById('modular-modal-content');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.classList.add('opacity-100', 'pointer-events-auto');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('modular-modal');
+            const content = document.getElementById('modular-modal-content');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modal.classList.remove('opacity-100', 'pointer-events-auto');
+            content.classList.add('scale-95');
+            content.classList.remove('scale-100');
+        }
+
+    </script>
+</body>
+</html>
